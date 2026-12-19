@@ -3,7 +3,6 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌%◌, ◌≤◌
 from native.List use drop, get_or, length
 from std.List use List
-from std.Logic use ◌≢◌
 from std.Path use ◌≡◌
 
 -- Sums wrap at 2 ^ 64, as `u64::wrapping_add` does.

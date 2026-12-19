@@ -58,7 +58,7 @@ These notes are condensed from [`upstream/rattle/docs/GUIDE.md`](upstream/rattle
 | `upstream/` | `anthropics/rattle` as a git submodule, pinned to `3237c14` (17 Dec 2026) |
 | `crates/hello/` | Step 1: a Rust-dialect binary with no contracts, proved memory safe |
 | `crates/segtree/` | A range-sum segment tree in the Rust dialect, with `#[test]`s. It is plain Rust too: `rustc --test` passes |
-| `crates/segtree_proved/` | The same segment tree in plain Rattle, with a functional-correctness contract, specs, loop invariants and lemmas. **Draft: not yet checked** (see `proofs/Lib.antt` for what is left) |
+| `crates/segtree_proved/` | The same segment tree in plain Rattle, with a functional-correctness contract, specs, loop invariants and lemmas. Its specs and all 20 lemmas pass AnTT on a Mac (`crates/segtree_proved/check-lemmas.sh`). The Rattle side (contracts, invariants, generated goals) is not yet checked: see `proofs/Lib.antt` for what is left |
 | `crates/max/` | Step 2: plain Rattle with `ensures` contracts on `max` and `min`, specs and hand proofs |
 | `MODULE.bazel`, `.bazelrc` | Use Rattle from an outside Bazel module, following `upstream/rattle/tests/outside` |
 | `.claude/skills/` | Symlinks to the upstream `rattle` and `antt` agent skills |
