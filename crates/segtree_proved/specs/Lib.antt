@@ -1,0 +1,43 @@
+-- What the contracts of src/lib.rt mean. Only std and native, so `antt check` can read it alone.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌%◌, ◌≤◌
+from native.List use drop, get_or, length
+from std.List use List
+from std.Logic use ◌≢◌
+from std.Path use ◌≡◌
+
+-- Sums wrap at 2 ^ 64, as `u64::wrapping_add` does.
+abbrev pub wrap : ℕ → ℕ
+wrap x = x % 2 ^ 64
+
+-- The wrapped sum of `count` entries of `t`, from index `lo`.
+abbrev pub span : List ℕ → ℕ → ℕ → ℕ
+span t lo zero = 0
+span t lo (suc count) = wrap (get_or t lo 0 + span t (suc lo) count)
+
+-- The wrapped sum of `values[lo..hi]`. This is what `SegTree::sum` promises.
+abbrev pub range_sum : List ℕ → ℕ → ℕ → ℕ
+range_sum values lo hi = span values lo (hi - lo)
+
+-- Node `j` holds the wrapped sum of its two children.
+abbrev pub Joins : List ℕ → ℕ → Type 0
+Joins t j = get_or t j 0 ≡ wrap (get_or t (2 * j) 0 + get_or t (2 * j + 1) 0)
+
+-- The heap layout with `size` leaves: the root is t[1], node j's children are t[2j] and t[2j+1],
+-- and the leaves are t[size..2 * size]. Any size works, not only powers of two.
+abbrev pub Shape : ℕ → List ℕ → Type 0
+Shape size t =
+    (size < 2 ^ 62) × (length t ≡ 2 * size) × ((j : ℕ) → 1 ≤ j → j < size → Joins t j)
+
+-- What callers see of a tree: its leaves.
+abbrev pub leaves : ℕ → List ℕ → List ℕ
+leaves size t = drop size t
+
+-- Node `j` is a strict ancestor of node `i`: one of i / 2, i / 4, i / 8, …
+abbrev pub Above : ℕ → ℕ → Type 0
+Above j i = (d : ℕ) × (i / 2 ^ suc d ≡ j)
+
+-- Every inner node joins its children, except the strict ancestors of node `i`.
+-- `SegTree::set` keeps this while it walks from a changed leaf up to the root.
+abbrev pub JoinsBelow : ℕ → ℕ → List ℕ → Type 0
+JoinsBelow size i t = (j : ℕ) → 1 ≤ j → j < size → (Above j i → ⊥) → Joins t j

@@ -1,0 +1,27 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from native.List use drop-set-add, drop-set_of_lt, elements, lengths
+from Rattle.segtree_proved.crate.proofs.Span use
+    span-drop, span-lt, span-snoc, wrap-small, wrap-span, zeros-join, zeros-leaves
+
+pub mod Span
+
+-- Tries every goal that no answer below covers.
+pub ruleset default_tactic = (
+    auto, elements, lengths, drop-set-add, drop-set_of_lt,
+    span-drop, span-lt, span-snoc, wrap-small, wrap-span, zeros-join, zeros-leaves)
+
+-- What the tactic can't do alone, because each needs a lemma with hypotheses or a case split.
+-- Answer each as `pub impl-SegTree-…-GOAL` once `bazel run //crates/segtree_proved:segtree_proved.dev`
+-- prints the goal's real name and facts:
+--
+-- new:  invariant_of-result: the shape of all zeros. `zeros-join (2 * size)` for each node.
+-- set:  the loop's entry: `joins-below-start` (the leaf write) and `drop-set-add` (the leaves).
+--       The loop's step: `joins-below-step`, and `drop-set_of_lt` since node / 2 < size.
+--       invariant_of-self at the end: `joins-below-root`, since the loop ends at node 1.
+-- sum:  the loop's entry: `span-drop size` turns the leaves' range into the tree's.
+--       The loop's step: split on both `if`s, then `span-snoc` (right end), the definition of
+--       `span` (left end) and `span-halve` (one level up).
+--       returns: left ≡ right, so `span t left 0` is 0 and `wrap-small total`.

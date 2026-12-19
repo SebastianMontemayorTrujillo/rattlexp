@@ -1,0 +1,157 @@
+-- Facts about the specs, by induction. Nothing here names a generated goal, so this file
+-- also checks with `antt check` alone (see README).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌%◌, ◌≤◌
+from native.List use
+    drop, drop-replicate, drop-set-add, drop-set_of_lt, get_or, get_or-drop, get_or-replicate,
+    get_or-set-ne, get_or-set_same, length, length-set, replicate, set
+from native.Nat use
+    add-mod-mod, div-div-eq-div-mul, mod-add-mod, mod-eq_of_lt, mod-lt, pow-succ'
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.segtree_proved.specs use Above, Joins, JoinsBelow, span, wrap
+
+pub big-pos : 0 < 2 ^ 64
+big-pos = omega
+
+-- ---- span
+
+pub span-lt : (t : List ℕ) (lo k : ℕ) → span t lo k < 2 ^ 64
+span-lt t lo zero = big-pos
+span-lt t lo (suc k) = mod-lt (get_or t lo 0 + span t (suc lo) k) big-pos
+
+pub wrap-span : (t : List ℕ) (lo k : ℕ) → wrap (span t lo k) ≡ span t lo k
+wrap-span t lo k = mod-eq_of_lt (span-lt t lo k)
+
+-- Adding a total that is already below 2^64 and nothing else changes nothing.
+pub wrap-small : (x : ℕ) → x < 2 ^ 64 → wrap (x + 0) ≡ x
+wrap-small x small = ap (λ y. y % 2 ^ 64) (omega) ∙ mod-eq_of_lt small
+
+-- Two ways to add three numbers under the wrap.
+pub wrap-assoc : (a b c : ℕ) → wrap (a + wrap (b + c)) ≡ wrap (wrap (a + b) + c)
+wrap-assoc a b c =
+  add-mod-mod a (b + c) (2 ^ 64) ∙ ap (λ y. y % 2 ^ 64) (omega) ∙ sym (mod-add-mod (a + b) (2 ^ 64) c)
+
+-- The last entry of a span, taken off the far end.
+pub span-snoc : (t : List ℕ) (lo k : ℕ) → span t lo (suc k) ≡ wrap (span t lo k + get_or t (lo + k) 0)
+span-snoc t lo zero =
+  ap (λ y. y % 2 ^ 64) (omega only () ∙ ap (λ n. get_or t n 0) (omega))
+span-snoc t lo (suc k) =
+  ap (λ y. wrap (get_or t lo 0 + y)) (span-snoc t (suc lo) k)
+  ∙ wrap-assoc (get_or t lo 0) (span t (suc lo) k) (get_or t (suc lo + k) 0)
+  ∙ ap (λ n. wrap (span t lo (suc k) + get_or t n 0)) (omega)
+
+-- Reading the leaves is reading the tree past `n`.
+pub span-drop : (n : ℕ) (t : List ℕ) (lo k : ℕ) → span (drop n t) lo k ≡ span t (n + lo) k
+span-drop n t lo zero = refl
+span-drop n t lo (suc k) =
+  ap (λ x. wrap (x + span (drop n t) (suc lo) k)) (get_or-drop n t lo 0)
+  ∙ ap (λ y. wrap (get_or t (n + lo) 0 + y)) (span-drop n t (suc lo) k)
+  ∙ ap (λ m. wrap (get_or t (n + lo) 0 + span t m k)) (omega)
+
+-- One level up: if every node in [a, a + k) joins its children, the 2k children sum to
+-- what the k parents sum to. This is the step of `sum`'s loop.
+pub span-halve :
+    (t : List ℕ) (size : ℕ) → ((j : ℕ) → 1 ≤ j → j < size → Joins t j)
+    → (a k : ℕ) → 1 ≤ a → a + k ≤ size → span t (2 * a) (2 * k) ≡ span t a k
+span-halve t size joins a zero _ _ = ap (λ n. span t (2 * a) n) (omega)
+span-halve t size joins a (suc k) one_le fits =
+  let twice : 2 * suc k ≡ suc (suc (2 * k)) = omega in
+  let rest : span t (2 * suc a) (2 * k) ≡ span t (suc a) k =
+    span-halve t size joins (suc a) k omega omega in
+  let here : get_or t a 0 ≡ wrap (get_or t (2 * a) 0 + get_or t (2 * a + 1) 0) =
+    joins a one_le omega in
+  ap (λ n. span t (2 * a) n) twice
+  ∙ ap (λ y. wrap (get_or t (2 * a) 0 + wrap (get_or t (suc (2 * a)) 0 + y)))
+      (ap (λ m. span t m (2 * k)) (omega) ∙ rest)
+  ∙ wrap-assoc (get_or t (2 * a) 0) (get_or t (suc (2 * a)) 0) (span t (suc a) k)
+  ∙ ap (λ x. wrap (x + span t (suc a) k))
+      (ap (λ n. wrap (get_or t (2 * a) 0 + get_or t n 0)) (omega) ∙ sym here)
+
+-- ---- ancestors
+
+div-two-pow-suc : (n k : ℕ) → n / 2 ^ suc k ≡ n / 2 / 2 ^ k
+div-two-pow-suc n k = ap (λ x. n / x) (pow-succ' 2 k) ∙ sym (div-div-eq-div-mul n 2 (2 ^ k))
+
+pub above-parent : (i : ℕ) → Above (i / 2) i
+above-parent i = (zero, ap (λ x. i / x) (omega))
+
+pub above-split : (j i : ℕ) → Above j i → (j ≡ i / 2) ⊎ Above j (i / 2)
+above-split j i (zero, is) = inl (sym is ∙ ap (λ x. i / x) (omega))
+above-split j i (suc d, is) = inr (d, sym (div-two-pow-suc i (suc d)) ∙ is)
+
+pub above-up : (j i : ℕ) → Above j (i / 2) → Above j i
+above-up j i (d, is) = (suc d, div-two-pow-suc i (suc d) ∙ is)
+
+-- The root has no ancestor except 0, which is no node.
+pub above-root : (j : ℕ) → 1 ≤ j → Above j 1 → ⊥
+above-root j pos (d, is) =
+  let tiny : 1 / 2 ^ suc d ≡ 0 = div-two-pow-suc 1 d ∙ ap (λ x. x / 2 ^ d) (omega) ∙ omega in
+  absurd omega
+
+-- ---- set's walk
+
+-- Writing leaf p breaks at most its parent's sum, which is an ancestor.
+pub joins-below-start :
+    (size p v : ℕ) (t : List ℕ) → size ≤ p → ((j : ℕ) → 1 ≤ j → j < size → Joins t j)
+    → JoinsBelow size p (set t p v)
+joins-below-start size p v t leaf joins j one_le small not_above =
+  let not_left : p ≢ 2 * j = λ is. not_above (zero, ap (λ x. p / x) (omega) ∙ omega) in
+  let not_right : p ≢ 2 * j + 1 = λ is. not_above (zero, ap (λ x. p / x) (omega) ∙ omega) in
+  let not_here : p ≢ j = λ is. omega in
+  get_or-set-ne t p j v 0 not_here
+  ∙ joins j one_le small
+  ∙ ap (λ x. wrap (x + get_or t (2 * j + 1) 0)) (sym (get_or-set-ne t p (2 * j) v 0 not_left))
+  ∙ ap (λ x. wrap (get_or (set t p v) (2 * j) 0 + x)) (sym (get_or-set-ne t p (2 * j + 1) v 0 not_right))
+
+-- Fixing node i / 2 from its children moves the stale part one level up.
+pub joins-below-step :
+    (size i : ℕ) (t : List ℕ) → 2 ≤ i → i < 2 * size → length t ≡ 2 * size → JoinsBelow size i t
+    → JoinsBelow size (i / 2)
+        (set t (i / 2) (wrap (get_or t (2 * (i / 2)) 0 + get_or t (2 * (i / 2) + 1) 0)))
+joins-below-step size i t two_le fits len below j one_le small not_above =
+  let p = i / 2 in
+  let v = wrap (get_or t (2 * p) 0 + get_or t (2 * p + 1) 0) in
+  let p_in : p < length t = omega in
+  let left_ne : p ≢ 2 * p = λ is. omega in
+  let right_ne : p ≢ 2 * p + 1 = λ is. omega in
+  elim (ℕ_eq_or_ne j p) [
+    inl same ↦
+      subst (λ n. Joins (set t p v) n) (sym same)
+        (get_or-set_same t p v 0 p_in
+          ∙ ap (λ x. wrap (x + get_or t (2 * p + 1) 0)) (sym (get_or-set-ne t p (2 * p) v 0 left_ne))
+          ∙ ap (λ x. wrap (get_or (set t p v) (2 * p) 0 + x))
+              (sym (get_or-set-ne t p (2 * p + 1) v 0 right_ne)))
+  | inr other ↦
+      let not_above_i : Above j i → ⊥ = λ a.
+        elim (above-split j i a) [ inl is ↦ other is | inr up ↦ not_above up ] in
+      let not_left : p ≢ 2 * j = λ is. not_above (zero, ap (λ x. p / x) (omega) ∙ omega) in
+      let not_right : p ≢ 2 * j + 1 = λ is. not_above (zero, ap (λ x. p / x) (omega) ∙ omega) in
+      get_or-set-ne t p j v 0 (λ is. other (sym is))
+      ∙ below j one_le small not_above_i
+      ∙ ap (λ x. wrap (x + get_or t (2 * j + 1) 0)) (sym (get_or-set-ne t p (2 * j) v 0 not_left))
+      ∙ ap (λ x. wrap (get_or (set t p v) (2 * j) 0 + x))
+          (sym (get_or-set-ne t p (2 * j + 1) v 0 not_right))
+  ]
+
+-- At the root nothing is stale.
+pub joins-below-root :
+    (size : ℕ) (t : List ℕ) → JoinsBelow size 1 t → (j : ℕ) → 1 ≤ j → j < size → Joins t j
+joins-below-root size t below j one_le small = below j one_le small (above-root j one_le)
+
+-- ---- new
+
+pub get_or-replicate-any : (n j a : ℕ) → get_or (replicate n a) j a ≡ a
+get_or-replicate-any zero j a = refl
+get_or-replicate-any (suc n) zero a = refl
+get_or-replicate-any (suc n) (suc j) a = get_or-replicate-any n j a
+
+pub zeros-join : (n j : ℕ) → Joins (replicate n 0) j
+zeros-join n j =
+  get_or-replicate-any n j 0
+  ∙ sym (ap (λ x. wrap (x + get_or (replicate n 0) (2 * j + 1) 0)) (get_or-replicate-any n (2 * j) 0)
+      ∙ ap (λ x. wrap (0 + x)) (get_or-replicate-any n (2 * j + 1) 0) ∙ omega)
+
+pub zeros-leaves : (size : ℕ) → drop size (replicate (2 * size) 0) ≡ replicate size 0
+zeros-leaves size = drop-replicate size (2 * size) 0 ∙ ap (λ n. replicate n 0) (omega)

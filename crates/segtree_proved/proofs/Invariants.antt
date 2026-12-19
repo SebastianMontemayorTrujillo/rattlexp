@@ -1,0 +1,37 @@
+-- Loop invariants and measures. Field names follow the rattle skill; the first `.dev` run will
+-- confirm them (it lists the real names if one is wrong).
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.segtree_proved.crate.given use impl-SegTree-set-given, impl-SegTree-sum-given
+from Rattle.segtree_proved.specs use JoinsBelow, Shape, leaves, range_sum, span, wrap
+from native.List use length, set
+from std.Path use ◌≡◌
+
+-- `set` walks from the changed leaf to the root. Below `node` every sum is right again;
+-- only node's strict ancestors may still be stale.
+abbrev pub impl-SegTree-set {𝓁} : impl-SegTree-set-given {𝓁, _}
+impl-SegTree-set = record {
+  loop-node = λ now.
+    let size = now.fields_of-self.size in
+    let t = now.fields_of-self.tree in
+    (1 ≤ now.node) × (now.node < 2 * size) × (size < 2 ^ 62) × (length t ≡ 2 * size)
+    × (leaves size t ≡ set now.args.self.old now.args.i now.args.value)
+    × JoinsBelow size now.node t;
+  loop-node-measure = λ now. now.node;
+}
+
+-- `sum` climbs with a half-open window [left, right) of nodes. What it has added so far,
+-- plus the nodes still in the window, is the answer.
+abbrev pub impl-SegTree-sum {𝓁} : impl-SegTree-sum-given {𝓁, _}
+impl-SegTree-sum = record {
+  loop-left = λ now.
+    let size = now.fields_of-self.size in
+    let t = now.fields_of-self.tree in
+    (1 ≤ now.left) × (now.left ≤ now.right) × (now.right ≤ 2 * size) × Shape size t
+    × (wrap (now.total + span t now.left (now.right - now.left))
+        ≡ range_sum (leaves size t) now.lo now.hi);
+  loop-left-measure = λ now. now.right - now.left;
+}

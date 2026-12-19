@@ -1,0 +1,80 @@
+#![targets("x86_64-linux")]
+
+//! A segment tree whose answers are proved, not just tested: `sum` returns exactly the
+//! wrapped sum of the slots in its range, after any sequence of `set`s.
+//! Same algorithm as `crates/segtree`, but in plain Rattle, so every `+`, `/` and
+//! index is a proof goal instead of a run-time check.
+
+use core::marker::Model;
+
+ghost { from native.List use replicate, set };
+
+#[derive(Drop)]
+pub struct SegTree {
+    size: usize,
+    /// tree[1] is the root, node j has children 2j and 2j+1, and slot i is leaf tree[size + i].
+    tree: Vec<u64>,
+    ghost shape: { specs.Shape size tree },
+}
+
+/// Callers see a `SegTree` as the list of its slots.
+impl Model for SegTree {
+    ghost Value = { List ℕ };
+    ghost SegTree = { λ size tree. specs.leaves size tree };
+}
+
+impl SegTree {
+    /// `size` slots, all 0.
+    #[total]
+    pub fn new(size: usize) -> SegTree
+        requires { size < 2 ^ 62 }
+        ensures { result ≡ replicate size 0 }
+    {
+        SegTree { size, tree: vec![0u64; 2 * size] }
+    }
+
+    #[total]
+    pub fn len(&self) -> usize
+        ensures { result ≡ length self.now }
+    {
+        self.size
+    }
+
+    /// Sets slot `i` to `value`, then fixes the sums on the path from that leaf to the root.
+    #[total]
+    pub fn set(&mut self, i: usize, value: u64)
+        requires { i < length self.old }
+        ensures { self.new ≡ set self.old i value }
+    {
+        let mut node = self.size + i;
+        self.tree[node] = value;
+        while node > 1 {
+            node /= 2;
+            self.tree[node] = self.tree[2 * node].wrapping_add(self.tree[2 * node + 1]);
+        }
+    }
+
+    /// The sum of slots `lo..hi`, wrapped at 2^64.
+    #[total]
+    pub fn sum(&self, lo: usize, hi: usize) -> u64
+        requires { lo ≤ hi × hi ≤ length self.now }
+        ensures { result ≡ specs.range_sum self.now lo hi }
+    {
+        let mut total: u64 = 0;
+        let mut left = self.size + lo;
+        let mut right = self.size + hi;
+        while left < right {
+            if left % 2 == 1 {
+                total = total.wrapping_add(self.tree[left]);
+                left += 1;
+            }
+            if right % 2 == 1 {
+                right -= 1;
+                total = total.wrapping_add(self.tree[right]);
+            }
+            left /= 2;
+            right /= 2;
+        }
+        total
+    }
+}
