@@ -57,11 +57,12 @@ These notes are condensed from [`upstream/rattle/docs/GUIDE.md`](upstream/rattle
 |---|---|
 | `upstream/` | `anthropics/rattle` as a git submodule, pinned to `3237c14` (17 Dec 2026) |
 | `crates/hello/` | Step 1: a Rust-dialect binary with no contracts, proved memory safe |
+| `crates/segtree/` | A range-sum segment tree in the Rust dialect, with `#[test]`s. It is plain Rust too: `rustc --test` passes |
 | `crates/max/` | Step 2: plain Rattle with `ensures` contracts on `max` and `min`, specs and hand proofs |
 | `MODULE.bazel`, `.bazelrc` | Use Rattle from an outside Bazel module, following `upstream/rattle/tests/outside` |
 | `.claude/skills/` | Symlinks to the upstream `rattle` and `antt` agent skills |
 
-**Status:** nothing here has been built yet. The crates follow upstream's examples closely, but they are untested.
+**Status:** nothing here has been built with Rattle yet. `segtree`'s tests pass under plain `rustc`. The crates follow upstream's examples closely, but they are untested.
 
 ## Building it
 
@@ -77,6 +78,7 @@ cd rattlexp/upstream/rattle
 cd ../..                           # back to rattlexp
 bazel run //crates/hello           # prove and run
 bazel build //crates/max           # build fails unless the proofs check
+bazel test //crates/segtree:segtree_test
 bazel run //crates/max:max.dev     # fast incremental re-check while editing
 ```
 
