@@ -1,0 +1,16 @@
+//! Step 2: plain Rattle with contracts. The build fails unless both proofs check.
+//! `max` is the guide's example (upstream/rattle/tests/programs/separate/a); `min` is its mirror.
+
+#[total]
+pub fn max(x: u8, y: u8) -> u8
+    ensures { result ≡ specs.larger x y }
+{
+    if x < y { y } else { x }
+}
+
+#[total]
+pub fn min(x: u8, y: u8) -> u8
+    ensures { result ≡ specs.smaller x y }
+{
+    if x < y { x } else { y }
+}

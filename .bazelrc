@@ -1,0 +1,6 @@
+# Same flags as upstream/rattle/.bazelrc, plus its user.bazelrc if you made one.
+build --@rules_rust//rust/toolchain/channel=nightly
+build --incompatible_strict_action_env
+build --sandbox_default_allow_network=false
+test --test_output=errors
+try-import %workspace%/upstream/rattle/user.bazelrc

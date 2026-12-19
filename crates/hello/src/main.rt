@@ -1,0 +1,12 @@
+//! Step 1: plain Rust, no contracts. Rattle still proves it memory safe.
+//! Adapted from upstream/rattle/tests/programs/hello (Apache-2.0, Anthropic PBC).
+
+#![dialect(Rust)]
+
+use std::io::{self, Write};
+use std::process::ExitCode;
+
+fn main() -> io::Result<ExitCode> {
+    io::stdout().write_all("hello from rattlexp\n".as_bytes())?;
+    Ok(ExitCode::SUCCESS)
+}
